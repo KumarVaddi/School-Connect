@@ -1,36 +1,39 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# SchoolConnect
 
-## Getting Started
+Multi-tenant platform where schools publish daily homework / classwork and parents are notified automatically by SMS or WhatsApp.
 
-First, run the development server:
+**Stack:** Next.js 16 (App Router, TypeScript, Tailwind CSS 4) · MongoDB + Mongoose 9 · JWT (httpOnly cookie) · bcrypt · Zod · ExcelJS · local disk or Azure Blob storage.
+Frontend and REST API live in one Next.js app; the backend is layered (routes → services → models) under `src/server`.
+
+## Quick start
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev            # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- With **no `MONGODB_URI`**, an in-memory MongoDB starts and is seeded with demo data (reset on every restart).
+- With **`MONGODB_URI`** set (e.g. in `.env.local`), run `npm run seed` once to load the demo data into that database (skipped if it already has data).
+- Messaging runs in **mock mode** by default — nothing is ever sent. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#7-sms--whatsapp-integration) to go live.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Demo login | Email | Password |
+|---|---|---|
+| Platform super admin | superadmin@schoolconnect.test | Admin@1234 |
+| School admin (ABC School) | admin@abcschool.test | School@1234 |
+| Teacher (1st Class A, all subjects; 1st Class B Telugu) | lakshmi@abcschool.test | Teacher@1234 |
+| Pending school (needs approval) | admin@sunrise.test | School@1234 |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Mock provider test numbers: a parent number ending in `0000` fails permanently, `9999` fails transiently (exercises retry/backoff). All others are "delivered".
 
-## Learn More
+## Scripts
 
-To learn more about Next.js, take a look at the following resources:
+| Command | Purpose |
+|---|---|
+| `npm run dev` | Dev server (+ notification worker) |
+| `npm run build && npm start` | Production build / server |
+| `npm run seed` | Seed demo data, or create a super admin: `PLATFORM_ADMIN_EMAIL=… PLATFORM_ADMIN_PASSWORD=… npm run seed` |
+| `npm run typecheck` / `npm run lint` | Static checks |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Documentation
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — architecture, data model, roles & permissions, workflows, full API reference, SMS/WhatsApp integration requirements, security notes and production checklist.

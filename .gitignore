@@ -43,3 +43,5 @@ next-env.d.ts
 # local file storage & env
 /storage
 .env*.local
+/.next-dev.log
+!.env.example

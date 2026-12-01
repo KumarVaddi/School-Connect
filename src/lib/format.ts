@@ -1,3 +1,5 @@
+import { twMerge } from "tailwind-merge";
+
 /** "2026-12-01" -> "01 Dec 2026" */
 export function fmtDate(iso?: string | null): string {
   if (!iso) return "—";
@@ -26,6 +28,7 @@ export function sentCount(s?: Record<string, number>) {
   return (s.sent ?? 0) + (s.delivered ?? 0) + (s.read ?? 0);
 }
 
+/** Joins class names; later Tailwind classes override earlier conflicting ones (e.g. w-full vs w-44). */
 export function cn(...c: Array<string | false | null | undefined>): string {
-  return c.filter(Boolean).join(" ");
+  return twMerge(c.filter(Boolean).join(" "));
 }

@@ -127,7 +127,8 @@ export async function createDefaultClasses(auth: SchoolAuthContext, sections: st
 }
 
 export async function updateClass(auth: SchoolAuthContext, id: string, input: Partial<z.infer<typeof classSchema>> & { isActive?: boolean }) {
-  const { sections: _ignored, ...rest } = input;
+  const rest = { ...input };
+  delete rest.sections;
   const cls = await SchoolClass.findOneAndUpdate({ _id: id, schoolId: auth.schoolOid }, rest, { returnDocument: "after", runValidators: true }).lean();
   if (!cls) throw notFound("Class");
   audit(auth, "class.update", { entityType: "Class", entityId: id, metadata: rest });

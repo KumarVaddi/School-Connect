@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { apiSend } from "@/lib/api";
 import { cn } from "@/lib/format";
+import { useLocalFlag } from "@/lib/hooks";
 import type { Role } from "@/lib/types";
 import { useSession } from "./Session";
 
@@ -48,20 +49,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { me } = useSession();
   const pathname = usePathname();
   const router = useRouter();
-  const [collapsed, setCollapsed] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [collapsed, setCollapsed] = useLocalFlag("sidebar-collapsed");
+  // The mobile drawer is open only for the page it was opened on, so navigating closes it.
+  const [drawerPath, setDrawerPath] = useState<string | null>(null);
+  const mobileOpen = drawerPath === pathname;
+  const setMobileOpen = (open: boolean) => setDrawerPath(open ? pathname : null);
 
-  useEffect(() => {
-    setCollapsed(localStorage.getItem("sidebar-collapsed") === "1");
-  }, []);
-  useEffect(() => setMobileOpen(false), [pathname]);
-
-  const toggle = () => {
-    setCollapsed((c) => {
-      localStorage.setItem("sidebar-collapsed", c ? "0" : "1");
-      return !c;
-    });
-  };
+  const toggle = () => setCollapsed(!collapsed);
 
   const logout = async () => {
     await apiSend("/api/auth/logout", "POST").catch(() => {});
@@ -158,7 +152,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
               <div className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-100 text-sm font-semibold text-brand-700">
                 {me.name
+                  .replace(/[^\p{L}\s]/gu, "")
                   .split(/\s+/)
+                  .filter(Boolean)
                   .map((p) => p[0])
                   .slice(0, 2)
                   .join("")

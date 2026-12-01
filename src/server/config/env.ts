@@ -14,7 +14,8 @@ function int(name: string, fallback: number): number {
 const isProd = process.env.NODE_ENV === "production";
 
 const jwtSecret = str("JWT_SECRET");
-if (isProd && jwtSecret.length < 32) {
+// Enforced when the production server runs (not while `next build` collects pages).
+if (isProd && process.env.NEXT_PHASE !== "phase-production-build" && jwtSecret.length < 32) {
   throw new Error("JWT_SECRET must be set to at least 32 characters in production");
 }
 

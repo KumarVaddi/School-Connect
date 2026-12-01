@@ -14,7 +14,7 @@ async function handle<T>(res: Response): Promise<T> {
   const body = await res.json().catch(() => null);
   if (!res.ok) {
     if (res.status === 401 && typeof window !== "undefined" && !location.pathname.startsWith("/login")) {
-      location.href = `/login?next=${encodeURIComponent(location.pathname)}`;
+      window.location.replace(`/login?next=${encodeURIComponent(location.pathname)}`);
     }
     throw new ApiClientError(body?.error?.message ?? `Request failed (${res.status})`, res.status, body?.error?.details);
   }
