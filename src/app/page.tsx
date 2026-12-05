@@ -178,7 +178,7 @@ export default function Home() {
           <Logo />
           <nav className="hidden items-center gap-8 text-sm text-slate-600 md:flex">
             <a href="#features" className="hover:text-slate-900">Features</a>
-            <a href="#how" className="hover:text-slate-900">How it works</a>
+            <Link href="/how-it-works" className="hover:text-slate-900">How it works</Link>
             <a href="#pricing" className="hover:text-slate-900">Pricing</a>
             <a href="#faq" className="hover:text-slate-900">FAQ</a>
           </nav>
@@ -272,6 +272,11 @@ export default function Home() {
               </div>
             ))}
           </div>
+          <div className="mt-10 text-center">
+            <Link href="/how-it-works" className="group inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/10">
+              See the complete workflow <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
+            </Link>
+          </div>
         </div>
       </section>
 
@@ -357,6 +362,7 @@ export default function Home() {
           <Logo />
           <p>© {new Date().getFullYear()} SchoolConnect. Daily homework, delivered.</p>
           <div className="flex gap-5">
+            <Link href="/how-it-works" className="hover:text-slate-900">How it works</Link>
             <Link href="/login" className="hover:text-slate-900">Sign in</Link>
             <Link href="/register" className="hover:text-slate-900">Register</Link>
           </div>
