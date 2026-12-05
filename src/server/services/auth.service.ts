@@ -34,12 +34,13 @@ export async function login(input: z.infer<typeof loginSchema>, ip: string) {
   const school = await School.findById(user.schoolId).select("name status").lean();
   if (!school) throw unauthorized("Invalid email or password");
   if (school.status === "pending") throw forbidden("Your school registration is awaiting platform approval.");
+  if (school.status === "rejected") throw forbidden("Your school registration was not approved. Contact platform support.");
   if (school.status !== "active") throw forbidden("Your school account is suspended. Contact platform support.");
 
   await SchoolUser.updateOne({ _id: user._id, schoolId: user.schoolId }, { lastLoginAt: new Date() });
   const claims: SessionClaims = { sub: String(user._id), role: user.role, schoolId: String(user.schoolId), name: user.name };
   audit({ userId: claims.sub, role: claims.role, name: claims.name, schoolId: claims.schoolId }, "auth.login", { ip });
-  return { token: await signSession(claims), user: { ...claims, schoolName: school.name } };
+  return { token: await signSession(claims), user: { ...claims, schoolName: school.name, mustChangePassword: Boolean(user.mustChangePassword) } };
 }
 
 export const registerSchoolSchema = z.object({
@@ -50,19 +51,23 @@ export const registerSchoolSchema = z.object({
   state: z.string().trim().min(2).max(80),
   address: z.string().trim().max(200).optional(),
   pincode: z.string().trim().regex(/^\d{6}$/, "Pincode must be 6 digits").optional().or(z.literal("")),
-  adminName: z.string().trim().min(2).max(120),
-  adminEmail: z.string().trim().toLowerCase().email(),
-  password: z.string().regex(PASSWORD_RULE, "Password must be at least 8 characters with a letter and a number"),
+  contactName: z.string().trim().min(2).max(120),
+  contactEmail: z.string().trim().toLowerCase().email(),
+  contactPhone: z.string().trim().optional(),
 });
 
-/** Self-service school sign-up. The school stays "pending" until a super admin approves it. */
+/**
+ * Self-service school sign-up. The school stays "pending" until a super admin
+ * approves it and creates the first school admin account.
+ */
 export async function registerSchool(input: z.infer<typeof registerSchoolSchema>, ip: string) {
   const phone = normalizeIndianMobile(input.schoolPhone);
   if (!phone) throw badRequest("Enter a valid 10-digit mobile number for the school");
-  const exists =
-    (await SchoolUser.exists({ email: input.adminEmail }).setOptions({ crossTenant: true })) ||
-    (await PlatformAdmin.exists({ email: input.adminEmail }));
-  if (exists) throw conflict("An account with this admin email already exists");
+  const contactPhone = input.contactPhone ? normalizeIndianMobile(input.contactPhone) : undefined;
+  if (input.contactPhone && !contactPhone) throw badRequest("Enter a valid 10-digit mobile number for the contact person");
+  if (await School.exists({ email: input.schoolEmail, status: { $in: ["pending", "active"] } })) {
+    throw conflict("A school with this email is already registered");
+  }
 
   let code = slugify(`${input.schoolName}-${input.city}`) || "school";
   if (await School.exists({ code })) code = `${code}-${new Types.ObjectId().toString().slice(-5)}`;
@@ -72,23 +77,13 @@ export async function registerSchool(input: z.infer<typeof registerSchoolSchema>
     code,
     email: input.schoolEmail,
     phone,
-    contactPerson: input.adminName,
+    contactPerson: input.contactName,
+    contactEmail: input.contactEmail,
+    contactPhone: contactPhone ?? undefined,
     address: { line1: input.address, city: input.city, state: input.state, pincode: input.pincode || undefined },
     status: "pending",
     settings: { messageSignature: input.schoolName.slice(0, 60) },
   });
-  try {
-    await SchoolUser.create({
-      schoolId: school._id,
-      name: input.adminName,
-      email: input.adminEmail,
-      passwordHash: await hashPassword(input.password),
-      role: "school_admin",
-    });
-  } catch (e) {
-    await School.deleteOne({ _id: school._id });
-    throw e;
-  }
   audit(null, "school.register", { schoolId: String(school._id), entityType: "School", entityId: school._id, ip });
   return { schoolId: String(school._id), status: school.status };
 }
@@ -97,12 +92,16 @@ export async function getMe(auth: AuthContext) {
   if (auth.role === "super_admin") {
     return { id: auth.userId, name: auth.name, role: auth.role, school: null };
   }
-  const school = await School.findById(auth.schoolId).select("name code logoKey settings.messageSignature currentAcademicYearId").lean();
+  const [school, user] = await Promise.all([
+    School.findById(auth.schoolId).select("name code logoKey settings.messageSignature currentAcademicYearId").lean(),
+    SchoolUser.findOne({ _id: auth.userId, schoolId: auth.schoolOid }).select("mustChangePassword").lean(),
+  ]);
   return {
     id: auth.userId,
     name: auth.name,
     role: auth.role,
     teacherId: auth.teacherId ?? null,
+    mustChangePassword: Boolean(user?.mustChangePassword),
     school: school ? { id: String(school._id), name: school.name, code: school.code, hasLogo: Boolean(school.logoKey) } : null,
   };
 }
@@ -122,6 +121,7 @@ export async function changePassword(auth: AuthContext, input: z.infer<typeof ch
     const u = await SchoolUser.findOne({ _id: auth.userId, schoolId: auth.schoolOid }).select("+passwordHash");
     if (!u || !(await verifyPassword(input.currentPassword, u.passwordHash))) throw badRequest("Current password is incorrect");
     u.passwordHash = await hashPassword(input.newPassword);
+    u.mustChangePassword = false;
     await u.save();
   }
   audit(auth, "auth.change_password");

@@ -2,7 +2,7 @@
 
 import { use, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Calendar, MessageCircle, MessageSquareText, Pencil, RefreshCw, Send, Trash2, User } from "lucide-react";
+import { Calendar, Copy, MessageCircle, MessageSquareText, Pencil, RefreshCw, Send, Trash2, User } from "lucide-react";
 import {
   Alert,
   Badge,
@@ -117,7 +117,11 @@ export default function DailyWorkDetail({ params }: { params: Promise<{ id: stri
                 Publish &amp; Send Notifications
               </Button>
             </>
-          ) : null
+          ) : (
+            <LinkButton href={`/school/daily-work/new?from=${id}`} variant="secondary" icon={<Copy className="h-4 w-4" />}>
+              Duplicate as new
+            </LinkButton>
+          )
         }
       />
 

@@ -8,7 +8,8 @@ import { useToast } from "@/components/ui/Toast";
 import { emptyGuardian, GuardianFields, guardianPayload, type GuardianDraft } from "@/components/school/GuardianFields";
 import { useApi } from "@/lib/hooks";
 import { apiSend } from "@/lib/api";
-import type { Lookups } from "@/lib/types";
+import { studentEditableClasses, type Lookups } from "@/lib/types";
+import { useSession } from "@/components/layout/Session";
 
 export default function NewStudentPage() {
   const router = useRouter();
@@ -18,7 +19,9 @@ export default function NewStudentPage() {
   const [guardians, setGuardians] = useState<GuardianDraft[]>([emptyGuardian()]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const cls = lookups.data?.classes.find((c) => c._id === s.classId);
+  const { me } = useSession();
+  const classes = lookups.data ? studentEditableClasses(lookups.data, me) : [];
+  const cls = classes.find((c) => c._id === s.classId);
 
   const submit = async (e: React.FormEvent, addAnother = false) => {
     e.preventDefault();
@@ -68,7 +71,7 @@ export default function NewStudentPage() {
             <Field label="Class" required>
               <Select required value={s.classId} onChange={(e) => setS({ ...s, classId: e.target.value, sectionId: "" })}>
                 <option value="">Select class</option>
-                {lookups.data.classes.map((c) => (
+                {classes.map((c) => (
                   <option key={c._id} value={c._id}>
                     {c.name}
                   </option>

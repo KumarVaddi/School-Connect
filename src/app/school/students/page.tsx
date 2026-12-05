@@ -5,10 +5,10 @@ import Link from "next/link";
 import { FileSpreadsheet, GraduationCap, Plus, Search } from "lucide-react";
 import { Card, EmptyState, ErrorBanner, Input, LinkButton, LoadingBlock, PageHeader, Pagination, Select, StatusBadge, Table, Td, Th } from "@/components/ui";
 import { ClassSectionFilters } from "@/components/school/ClassSectionFilters";
-import { RoleGate } from "@/components/layout/Session";
+import { useSession } from "@/components/layout/Session";
 import { useApi, useDebounced, type Paged } from "@/lib/hooks";
 import { qs } from "@/lib/api";
-import type { Lookups } from "@/lib/types";
+import { studentEditableClasses, type Lookups } from "@/lib/types";
 
 interface StudentRow {
   _id: string;
@@ -23,7 +23,9 @@ interface StudentRow {
 }
 
 export default function StudentsPage() {
+  const { me } = useSession();
   const lookups = useApi<Lookups>("/api/lookups");
+  const canAdd = Boolean(lookups.data && studentEditableClasses(lookups.data, me).length);
   const [q, setQ] = useState("");
   const [f, setF] = useState({ classId: "", sectionId: "", status: "", consent: "" });
   const [page, setPage] = useState(1);
@@ -40,14 +42,16 @@ export default function StudentsPage() {
         title="Students"
         description={lookups.data?.currentYear ? `Academic year ${lookups.data.currentYear.name}` : undefined}
         actions={
-          <RoleGate roles={["school_admin"]}>
-            <LinkButton href="/school/students/import" variant="secondary" icon={<FileSpreadsheet className="h-4 w-4" />}>
-              Import from Excel
-            </LinkButton>
-            <LinkButton href="/school/students/new" icon={<Plus className="h-4 w-4" />}>
-              Add student
-            </LinkButton>
-          </RoleGate>
+          canAdd && (
+            <>
+              <LinkButton href="/school/students/import" variant="secondary" icon={<FileSpreadsheet className="h-4 w-4" />}>
+                Import from Excel
+              </LinkButton>
+              <LinkButton href="/school/students/new" icon={<Plus className="h-4 w-4" />}>
+                Add student
+              </LinkButton>
+            </>
+          )
         }
       />
       {lookups.data && !lookups.data.currentYear ? (

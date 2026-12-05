@@ -232,6 +232,7 @@ const statusMap: Record<string, { tone: BadgeTone; label: string }> = {
   active: { tone: "green", label: "Active" },
   inactive: { tone: "slate", label: "Inactive" },
   suspended: { tone: "red", label: "Suspended" },
+  rejected: { tone: "red", label: "Rejected" },
   deactivated: { tone: "slate", label: "Deactivated" },
   granted: { tone: "green", label: "Consent given" },
   withdrawn: { tone: "red", label: "Opted out" },

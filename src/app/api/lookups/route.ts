@@ -26,7 +26,7 @@ export const GET = schoolApi(["school_admin", "teacher"], async ({ auth }) => {
       _id: c._id,
       name: c.name,
       isActive: c.isActive,
-      sections: c.sections.map((s) => ({ _id: s._id, name: s.name, studentCount: s.studentCount })),
+      sections: c.sections.map((s) => ({ _id: s._id, name: s.name, studentCount: s.studentCount, classTeacherId: s.classTeacherId ?? null })),
     })),
     subjects: subjects.filter((s) => s.isActive).map((s) => ({ _id: s._id, name: s.name })),
     teacherScope: scope,

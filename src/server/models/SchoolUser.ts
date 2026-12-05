@@ -15,6 +15,8 @@ const SchoolUserSchema = new Schema(
     passwordHash: { type: String, required: true, select: false },
     role: { type: String, enum: SCHOOL_ROLES, required: true },
     isActive: { type: Boolean, default: true },
+    /** Set when someone else chose the password (temp password, admin reset); cleared on change. */
+    mustChangePassword: { type: Boolean, default: false },
     lastLoginAt: Date,
   },
   { timestamps: true },

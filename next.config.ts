@@ -8,6 +8,10 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Self-contained server bundle (.next/standalone) for Azure App Service.
+  output: "standalone",
+  // Keep the dev-tools bubble off screen during client demos; errors still surface.
+  devIndicators: false,
   // Native / binary-heavy server packages must not be bundled.
   serverExternalPackages: ["mongodb-memory-server", "exceljs", "@azure/storage-blob"],
   turbopack: {

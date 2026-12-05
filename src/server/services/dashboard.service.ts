@@ -69,16 +69,35 @@ export async function schoolDashboard(auth: SchoolAuthContext, f: z.infer<typeof
   const byStatus = Object.fromEntries(notifRows.map((r) => [r._id, r.n]));
   const sent = (byStatus.sent ?? 0) + (byStatus.delivered ?? 0) + (byStatus.read ?? 0);
 
-  const [clsNames, secNames] = await Promise.all([
-    SchoolClass.find({ schoolId }).select("name").lean(),
-    Section.find({ schoolId }).select("name").lean(),
+  const [clsNames, secNames, postedToday, teacherNames] = await Promise.all([
+    SchoolClass.find({ schoolId }).select("name displayOrder isActive").sort({ displayOrder: 1 }).lean(),
+    Section.find({ schoolId }).select("name classId classTeacherId isActive").sort({ name: 1 }).lean(),
+    DailyAssignment.distinct("sectionIds", { schoolId, date, status: "published" }),
+    Teacher.find({ schoolId }).select("name").lean(),
   ]);
   const cn = new Map(clsNames.map((c) => [String(c._id), c.name]));
   const sn = new Map(secNames.map((s) => [String(s._id), s.name]));
+  const tn = new Map(teacherNames.map((t) => [String(t._id), t.name]));
+
+  // Sections (in class order) that have not received any published work on this date.
+  const posted = new Set(postedToday.map(String));
+  const inScope = (id: Types.ObjectId) => (f.sectionId ? String(id) === f.sectionId : !sectionScope || sectionScope.some((s) => s.equals(id)));
+  const missingSections = clsNames
+    .filter((c) => c.isActive && (!f.classId || String(c._id) === f.classId))
+    .flatMap((c) =>
+      secNames
+        .filter((s) => s.isActive && String(s.classId) === String(c._id) && inScope(s._id) && !posted.has(String(s._id)))
+        .map((s) => ({
+          sectionId: String(s._id),
+          className: c.name,
+          sectionName: s.name,
+          classTeacherName: s.classTeacherId ? (tn.get(String(s.classTeacherId)) ?? null) : null,
+        })),
+    );
 
   return {
     date,
-    totals: { students, classes, sections, teachers },
+    totals: { students, classes, sections, teachers, classTeachersAssigned: secNames.filter((s) => s.isActive && s.classTeacherId).length },
     today: {
       publishedAssignments: todaysWork,
       notificationsSent: sent,
@@ -88,6 +107,7 @@ export async function schoolDashboard(auth: SchoolAuthContext, f: z.infer<typeof
       notificationsSkipped: byStatus.skipped ?? 0,
     },
     drafts,
+    missingSections,
     recentWork: recentWork.map((w) => ({
       _id: w._id,
       date: w.date,

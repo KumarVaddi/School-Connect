@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { Types } from "mongoose";
-import { AcademicYear, DailyAssignment, School, SchoolClass, Section, Student, Subject, TeacherAssignment } from "../models";
+import { AcademicYear, DailyAssignment, School, SchoolClass, Section, Student, Subject, Teacher, TeacherAssignment } from "../models";
 import { badRequest, conflict, notFound } from "../http/errors";
 import { audit } from "./audit.service";
 import type { SchoolAuthContext } from "../http/handler";
@@ -162,8 +162,23 @@ export async function createSection(auth: SchoolAuthContext, input: z.infer<type
 }
 
 export async function updateSection(auth: SchoolAuthContext, id: string, input: { name?: string; classTeacherId?: string | null; isActive?: boolean }) {
+  let teacherName: string | null = null;
+  if (input.classTeacherId) {
+    const t = await Teacher.findOne({ _id: input.classTeacherId, schoolId: auth.schoolOid, isActive: true }).select("name").lean();
+    if (!t) throw badRequest("Choose an active teacher from your school");
+    teacherName = t.name;
+  }
   const sec = await Section.findOneAndUpdate({ _id: id, schoolId: auth.schoolOid }, input, { returnDocument: "after", runValidators: true }).lean();
   if (!sec) throw notFound("Section");
+  if (input.classTeacherId !== undefined) {
+    audit(auth, input.classTeacherId ? "section.assign_class_teacher" : "section.unassign_class_teacher", {
+      entityType: "Section",
+      entityId: id,
+      metadata: { section: sec.name, teacher: teacherName },
+    });
+  } else {
+    audit(auth, "section.update", { entityType: "Section", entityId: id, metadata: { fields: Object.keys(input) } });
+  }
   return sec;
 }
 

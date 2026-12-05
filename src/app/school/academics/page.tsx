@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
-import { CalendarRange, Plus, Sparkles, Trash2 } from "lucide-react";
-import { Badge, Button, Card, CardHeader, ConfirmDialog, EmptyState, Field, Input, LoadingBlock, Modal, PageHeader, StatusBadge, Table, Tabs, Td, Th, Toggle } from "@/components/ui";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { CalendarRange, Layers, Plus, Sparkles, Trash2, UserCheck } from "lucide-react";
+import { Badge, Button, Card, CardHeader, ConfirmDialog, EmptyState, Field, Input, LinkButton, LoadingBlock, Modal, PageHeader, Select, Spinner, StatusBadge, Table, Tabs, Td, Th, Toggle } from "@/components/ui";
 import { useToast } from "@/components/ui/Toast";
 import { useApi } from "@/lib/hooks";
 import { apiSend } from "@/lib/api";
@@ -21,7 +22,7 @@ interface ClassRow {
   displayOrder: number;
   isActive: boolean;
   studentCount: number;
-  sections: Array<{ _id: string; name: string; studentCount: number }>;
+  sections: Array<{ _id: string; name: string; studentCount: number; classTeacherId?: string | null }>;
 }
 interface SubjectRow {
   _id: string;
@@ -30,13 +31,24 @@ interface SubjectRow {
   isActive: boolean;
 }
 
-type Tab = "years" | "classes" | "subjects";
+type Tab = "years" | "classes" | "class-teachers" | "subjects";
+const TABS: Tab[] = ["years", "classes", "class-teachers", "subjects"];
 
 export default function AcademicsPage() {
-  const [tab, setTab] = useState<Tab>("classes");
+  return (
+    <Suspense>
+      <Academics />
+    </Suspense>
+  );
+}
+
+function Academics() {
+  const sp = useSearchParams();
+  const fromUrl = sp.get("tab") as Tab | null;
+  const [tab, setTab] = useState<Tab>(fromUrl && TABS.includes(fromUrl) ? fromUrl : "classes");
   return (
     <>
-      <PageHeader title="Classes & subjects" description="Academic years, classes, sections and subjects for your school" />
+      <PageHeader title="Classes & subjects" description="Academic years, classes, sections, class teachers and subjects for your school" />
       <div className="mb-6">
         <Tabs
           value={tab}
@@ -44,14 +56,124 @@ export default function AcademicsPage() {
           tabs={[
             { id: "years", label: "Academic years" },
             { id: "classes", label: "Classes & sections" },
+            { id: "class-teachers", label: "Class teachers" },
             { id: "subjects", label: "Subjects" },
           ]}
         />
       </div>
       {tab === "years" && <Years />}
       {tab === "classes" && <Classes />}
+      {tab === "class-teachers" && <ClassTeachers />}
       {tab === "subjects" && <Subjects />}
     </>
+  );
+}
+
+interface TeacherOption {
+  _id: string;
+  name: string;
+  isActive: boolean;
+}
+
+/** One class teacher per section, assigned section by section. */
+function ClassTeachers() {
+  const classes = useApi<ClassRow[]>("/api/classes");
+  const teachers = useApi<TeacherOption[]>("/api/teachers");
+  const toast = useToast();
+  const [saving, setSaving] = useState<string | null>(null);
+
+  const active = (teachers.data ?? []).filter((t) => t.isActive);
+  const name = new Map((teachers.data ?? []).map((t) => [t._id, t.name]));
+  const rows = (classes.data ?? []).filter((c) => c.isActive).flatMap((c) => c.sections.map((s) => ({ cls: c, sec: s })));
+  const assigned = rows.filter((r) => r.sec.classTeacherId).length;
+  const load = new Map<string, number>();
+  rows.forEach((r) => r.sec.classTeacherId && load.set(r.sec.classTeacherId, (load.get(r.sec.classTeacherId) ?? 0) + 1));
+
+  const assign = async (sectionId: string, label: string, teacherId: string) => {
+    setSaving(sectionId);
+    try {
+      await apiSend(`/api/sections/${sectionId}`, "PATCH", { classTeacherId: teacherId || null });
+      toast.success(teacherId ? `${name.get(teacherId)} is now class teacher of ${label}` : `Class teacher removed from ${label}`);
+      await classes.reload();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader
+        title="Class teachers"
+        description="The class teacher adds students to their section and posts daily work for every subject."
+        actions={
+          rows.length > 0 && (
+            <div className="flex items-center gap-3">
+              <div className="h-2 w-28 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={assigned} aria-valuemin={0} aria-valuemax={rows.length} aria-label="Sections with a class teacher">
+                <div className="h-full rounded-full bg-gradient-to-r from-brand-500 to-violet-500 transition-all" style={{ width: `${(assigned / rows.length) * 100}%` }} />
+              </div>
+              <span className="text-sm tabular-nums text-slate-600">
+                {assigned}/{rows.length} assigned
+              </span>
+            </div>
+          )
+        }
+      />
+      {!classes.data || !teachers.data ? (
+        <LoadingBlock />
+      ) : !rows.length ? (
+        <EmptyState icon={<Layers className="h-6 w-6" />} title="No sections yet" description="Create classes and sections first, then assign a class teacher to each section." />
+      ) : !active.length ? (
+        <EmptyState icon={<UserCheck className="h-6 w-6" />} title="No teachers yet" description="Add your teachers, then come back to assign them as class teachers." action={<LinkButton href="/school/teachers">Add teachers</LinkButton>} />
+      ) : (
+        <Table>
+          <thead>
+            <tr>
+              <Th>Class</Th>
+              <Th>Section</Th>
+              <Th className="text-right">Students</Th>
+              <Th className="w-[320px]">Class teacher</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ cls, sec }, i) => {
+              const label = `${cls.name} - ${sec.name}`;
+              const firstOfClass = i === 0 || rows[i - 1].cls._id !== cls._id;
+              return (
+                <tr key={sec._id} className="transition hover:bg-slate-50/60">
+                  <Td className={firstOfClass ? "font-medium text-slate-900" : "text-transparent"}>{cls.name}</Td>
+                  <Td>
+                    <Badge tone="brand">Section {sec.name}</Badge>
+                  </Td>
+                  <Td className="text-right tabular-nums">{sec.studentCount}</Td>
+                  <Td>
+                    <div className="flex items-center gap-2">
+                      <Select
+                        aria-label={`Class teacher for ${label}`}
+                        value={sec.classTeacherId ?? ""}
+                        disabled={saving === sec._id}
+                        onChange={(e) => assign(sec._id, label, e.target.value)}
+                        className={sec.classTeacherId ? "" : "border-amber-300 bg-amber-50/40 text-slate-500"}
+                      >
+                        <option value="">Not assigned</option>
+                        {active.map((t) => (
+                          <option key={t._id} value={t._id}>
+                            {t.name}
+                            {load.get(t._id) && t._id !== sec.classTeacherId ? ` (${load.get(t._id)} section${load.get(t._id) === 1 ? "" : "s"})` : ""}
+                          </option>
+                        ))}
+                      </Select>
+                      {saving === sec._id ? <Spinner className="h-4 w-4" /> : sec.classTeacherId ? <UserCheck className="h-4 w-4 shrink-0 text-emerald-500" /> : <span className="h-4 w-4 shrink-0" />}
+                    </div>
+                  </Td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </Table>
+      )}
+    </Card>
   );
 }
 

@@ -41,22 +41,18 @@ export async function seedDemoData() {
     passwordHash: await hashPassword(DEMO_ACCOUNTS.superAdmin.password),
   });
 
-  // A second school awaiting approval, to demo the super-admin workflow.
-  const pendingSchool = await School.create({
+  // A second school awaiting approval, to demo the super-admin workflow
+  // (approve, then create its admin from the platform console).
+  await School.create({
     name: "Sunrise Public School",
     code: "sunrise-public-school-vijayawada",
     email: "office@sunrise.test",
     phone: "+919000011111",
     contactPerson: "K. Prasad",
+    contactEmail: "admin@sunrise.test",
+    contactPhone: "+919000011112",
     address: { city: "Vijayawada", state: "Andhra Pradesh" },
     status: "pending",
-  });
-  await SchoolUser.create({
-    schoolId: pendingSchool._id,
-    name: "K. Prasad",
-    email: "admin@sunrise.test",
-    passwordHash: await hashPassword("School@1234"),
-    role: "school_admin",
   });
 
   const school = await School.create({

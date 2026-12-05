@@ -4,7 +4,7 @@ import { badRequest } from "@/server/http/errors";
 import { buildImportTemplate, importStudents } from "@/server/services/studentImport.service";
 
 /** Download the Excel template (includes this school's classes & sections). */
-export const GET = schoolApi(["school_admin"], async ({ auth }) => {
+export const GET = schoolApi(["school_admin", "teacher"], async ({ auth }) => {
   const buf = await buildImportTemplate(auth);
   return new NextResponse(new Uint8Array(buf), {
     headers: {
@@ -16,7 +16,7 @@ export const GET = schoolApi(["school_admin"], async ({ auth }) => {
 
 /** multipart/form-data: file=<xlsx>, dryRun=true|false */
 export const POST = schoolApi(
-  ["school_admin"],
+  ["school_admin", "teacher"],
   async ({ req, auth }) => {
     const form = await req.formData();
     const file = form.get("file");

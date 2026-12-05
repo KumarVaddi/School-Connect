@@ -98,11 +98,15 @@ async function authenticate(req: NextRequest): Promise<AuthContext> {
   if (!claims.schoolId) throw unauthorized();
   const schoolOid = new Types.ObjectId(claims.schoolId);
   const [user, school] = await Promise.all([
-    SchoolUser.findOne({ _id: claims.sub, schoolId: schoolOid }).select("isActive role").lean(),
+    SchoolUser.findOne({ _id: claims.sub, schoolId: schoolOid }).select("isActive role mustChangePassword").lean(),
     School.findById(schoolOid).select("status").lean(),
   ]);
   if (!user?.isActive) throw unauthorized("Your account is disabled");
   if (user.role !== claims.role) throw unauthorized("Your role has changed, please sign in again");
+  // A temporary password only unlocks the auth endpoints (me, change password, logout).
+  if (user.mustChangePassword && !req.nextUrl.pathname.startsWith("/api/auth/")) {
+    throw forbidden("Set a new password before continuing");
+  }
   if (school?.status !== "active") {
     throw forbidden(school?.status === "pending" ? "Your school is awaiting approval" : "Your school account is not active");
   }

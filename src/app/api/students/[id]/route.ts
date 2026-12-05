@@ -9,7 +9,7 @@ export const GET = schoolApi<P>(["school_admin", "teacher"], async ({ auth, para
   return getStudent(auth, params.id);
 });
 
-export const PATCH = schoolApi<P>(["school_admin"], async ({ req, auth, params }) => {
+export const PATCH = schoolApi<P>(["school_admin", "teacher"], async ({ req, auth, params }) => {
   assertValidId(params.id);
   return updateStudent(auth, params.id, await parseBody(req, studentSchema.partial()));
 });

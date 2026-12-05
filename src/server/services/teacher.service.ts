@@ -2,7 +2,7 @@ import { z } from "zod";
 import { Types } from "mongoose";
 import { PlatformAdmin, SchoolClass, SchoolUser, Section, Subject, Teacher, TeacherAssignment } from "../models";
 import { hashPassword, PASSWORD_RULE } from "../auth/password";
-import { badRequest, conflict, notFound } from "../http/errors";
+import { badRequest, conflict, forbidden, notFound } from "../http/errors";
 import { escapeRegex } from "../utils/common";
 import { normalizeIndianMobile } from "../utils/phone";
 import { audit } from "./audit.service";
@@ -68,6 +68,7 @@ export async function createTeacher(auth: SchoolAuthContext, input: z.infer<type
     phone,
     passwordHash: await hashPassword(input.password),
     role: input.role,
+    mustChangePassword: true,
   });
   try {
     const teacher = await Teacher.create({
@@ -99,7 +100,10 @@ export async function updateTeacher(auth: SchoolAuthContext, id: string, input: 
   if (rest.name) userUpdate.name = rest.name;
   if (rest.isActive !== undefined) userUpdate.isActive = rest.isActive;
   if (phone !== undefined) userUpdate.phone = phone;
-  if (password) userUpdate.passwordHash = await hashPassword(password);
+  if (password) {
+    userUpdate.passwordHash = await hashPassword(password);
+    userUpdate.mustChangePassword = true;
+  }
   if (Object.keys(userUpdate).length) await SchoolUser.updateOne({ _id: teacher.userId, schoolId: auth.schoolOid }, userUpdate);
 
   audit(auth, password ? "teacher.reset_password" : "teacher.update", {
@@ -187,16 +191,36 @@ function describeAssignment(
   };
 }
 
+/** Sections where this teacher is the class teacher. */
+export async function getClassTeacherSections(auth: SchoolAuthContext) {
+  if (!auth.teacherId) return [];
+  return Section.find({ schoolId: auth.schoolOid, classTeacherId: auth.teacherId, isActive: true }).select("classId name").lean();
+}
+
 /**
  * What a teacher may post work for in the current year:
  * a list of { classId, sectionId, subjectId | null (= all subjects) }.
+ * A class teacher may post every subject for their own section.
  */
 export async function getTeacherScope(auth: SchoolAuthContext) {
   if (!auth.teacherId) return [];
   const year = await getCurrentYear(auth.schoolOid).catch(() => null);
   if (!year) return [];
-  const rows = await TeacherAssignment.find({ schoolId: auth.schoolOid, academicYearId: year._id, teacherId: auth.teacherId }).lean();
-  return rows.map((r) => ({ classId: String(r.classId), sectionId: String(r.sectionId), subjectId: r.subjectId ? String(r.subjectId) : null }));
+  const [rows, own] = await Promise.all([
+    TeacherAssignment.find({ schoolId: auth.schoolOid, academicYearId: year._id, teacherId: auth.teacherId }).lean(),
+    getClassTeacherSections(auth),
+  ]);
+  return [
+    ...rows.map((r) => ({ classId: String(r.classId), sectionId: String(r.sectionId), subjectId: r.subjectId ? String(r.subjectId) : null })),
+    ...own.map((s) => ({ classId: String(s.classId), sectionId: String(s._id), subjectId: null })),
+  ];
+}
+
+/** Teachers may add and edit students only in sections where they are the class teacher. */
+export async function assertClassTeacherOf(auth: SchoolAuthContext, sectionId: string) {
+  if (auth.role !== "teacher") return;
+  const own = await getClassTeacherSections(auth);
+  if (!own.some((s) => String(s._id) === sectionId)) throw forbidden("Only the class teacher of this section can manage its students");
 }
 
 /** Throws unless the teacher may post every subject for every section. Admins always pass. */

@@ -4,6 +4,7 @@ import { SchoolClass, Section, Student } from "../models";
 import { badRequest } from "../http/errors";
 import { audit } from "./audit.service";
 import { createStudent, createStudentSchema } from "./student.service";
+import { getClassTeacherSections } from "./teacher.service";
 import type { SchoolAuthContext } from "../http/handler";
 
 export const IMPORT_COLUMNS = [
@@ -47,8 +48,11 @@ export async function buildImportTemplate(auth: SchoolAuthContext): Promise<Buff
   });
   ws.views = [{ state: "frozen", ySplit: 1 }];
 
-  const classes = await SchoolClass.find({ schoolId: auth.schoolOid }).sort({ displayOrder: 1 }).lean();
-  const sections = await Section.find({ schoolId: auth.schoolOid }).lean();
+  const own = auth.role === "teacher" ? await getClassTeacherSections(auth) : null;
+  const classes = await SchoolClass.find({ schoolId: auth.schoolOid, ...(own ? { _id: { $in: own.map((s) => s.classId) } } : {}) })
+    .sort({ displayOrder: 1 })
+    .lean();
+  const sections = own ?? (await Section.find({ schoolId: auth.schoolOid }).lean());
   const ref = wb.addWorksheet("Classes & Sections");
   ref.columns = [
     { header: "Class", key: "c", width: 18 },
@@ -118,6 +122,7 @@ export async function importStudents(auth: SchoolAuthContext, file: File, dryRun
 
   const classes = await SchoolClass.find({ schoolId: auth.schoolOid }).lean();
   const sections = await Section.find({ schoolId: auth.schoolOid }).lean();
+  const ownSections = auth.role === "teacher" ? new Set((await getClassTeacherSections(auth)).map((s) => String(s._id))) : null;
   const classByName = new Map(classes.map((c) => [c.name.toLowerCase().replace(/\s+/g, " "), c]));
   const existingAdm = new Set(
     (await Student.find({ schoolId: auth.schoolOid }).select("admissionNo").lean()).map((s) => s.admissionNo.toLowerCase()),
@@ -142,6 +147,7 @@ export async function importStudents(auth: SchoolAuthContext, file: File, dryRun
       if (!cls) throw new Error(`Class "${get("className")}" not found`);
       const sec = sections.find((s) => String(s.classId) === String(cls._id) && s.name === get("sectionName").toUpperCase());
       if (!sec) throw new Error(`Section "${get("sectionName")}" not found in ${cls.name}`);
+      if (ownSections && !ownSections.has(String(sec._id))) throw new Error(`You are not the class teacher of ${cls.name} - ${sec.name}`);
       const dob = parseDob(get("dateOfBirth"));
       if (dob === "invalid") throw new Error("Date of birth must be DD-MM-YYYY");
       const consent = get("consent").toLowerCase();

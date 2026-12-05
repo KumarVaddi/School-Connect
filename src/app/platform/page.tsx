@@ -1,8 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import { Building2, CheckCircle2, Clock, GraduationCap, MessageSquareText, Users, XCircle } from "lucide-react";
 import { Card, CardHeader, EmptyState, ErrorBanner, LinkButton, LoadingBlock, PageHeader, StatCard, StatusBadge, Table, Td, Th } from "@/components/ui";
 import { SchoolActions } from "@/components/platform/SchoolActions";
+import { CreateAdminDialog } from "@/components/platform/AdminCredentials";
 import { useApi, type Paged } from "@/lib/hooks";
 import { fmtDate } from "@/lib/format";
 
@@ -25,11 +27,14 @@ interface SchoolRow {
   address?: { city?: string; state?: string };
   createdAt: string;
   contactPerson?: string;
+  contactEmail?: string;
+  contactPhone?: string;
 }
 
 export default function PlatformOverview() {
   const stats = useApi<Stats>("/api/platform/stats");
   const pending = useApi<Paged<SchoolRow>>("/api/platform/schools?status=pending&limit=10");
+  const [adminFor, setAdminFor] = useState<SchoolRow | null>(null);
   const reload = () => {
     void stats.reload();
     void pending.reload();
@@ -90,7 +95,7 @@ export default function PlatformOverview() {
                     <StatusBadge status={sc.status} label="Pending approval" />
                   </Td>
                   <Td>
-                    <SchoolActions school={sc} onChanged={reload} />
+                    <SchoolActions school={sc} onChanged={reload} onApproved={() => setAdminFor(sc)} />
                   </Td>
                 </tr>
               ))}
@@ -98,6 +103,7 @@ export default function PlatformOverview() {
           </Table>
         )}
       </Card>
+      <CreateAdminDialog school={adminFor} onClose={() => setAdminFor(null)} onCreated={reload} />
     </>
   );
 }

@@ -1,7 +1,10 @@
+import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { Types } from "mongoose";
-import { Notification, School, SchoolUser, Student, Teacher, DailyAssignment, SCHOOL_STATUSES } from "../models";
-import { notFound } from "../http/errors";
+import { Notification, PlatformAdmin, School, SchoolUser, Student, Teacher, DailyAssignment, SCHOOL_STATUSES } from "../models";
+import { hashPassword } from "../auth/password";
+import { badRequest, conflict, notFound } from "../http/errors";
+import { normalizeIndianMobile } from "../utils/phone";
 import { escapeRegex, paged, type Pagination } from "../utils/common";
 import { audit } from "./audit.service";
 import type { AuthContext } from "../http/handler";
@@ -57,7 +60,7 @@ export async function getSchoolForPlatform(id: string) {
   if (!school) throw notFound("School");
   const schoolId = new Types.ObjectId(id);
   const [admins, students, teachers, notifications] = await Promise.all([
-    SchoolUser.find({ schoolId, role: "school_admin" }).select("name email isActive lastLoginAt").lean(),
+    SchoolUser.find({ schoolId, role: "school_admin" }).select("name email isActive lastLoginAt mustChangePassword").lean(),
     Student.countDocuments({ schoolId, status: "active" }),
     Teacher.countDocuments({ schoolId, isActive: true }),
     Notification.countDocuments({ schoolId }),
@@ -66,14 +69,20 @@ export async function getSchoolForPlatform(id: string) {
 }
 
 export const setStatusSchema = z.object({
-  status: z.enum(["active", "suspended", "deactivated"]),
+  status: z.enum(["active", "rejected", "suspended", "deactivated"]),
   reason: z.string().trim().max(300).optional(),
 });
+
+const ACTION: Record<string, string> = { suspended: "suspend", deactivated: "deactivate", rejected: "reject" };
 
 export async function setSchoolStatus(auth: AuthContext, id: string, input: z.infer<typeof setStatusSchema>, ip: string) {
   const school = await School.findById(id);
   if (!school) throw notFound("School");
   const prev = school.status;
+  if (input.status === "rejected") {
+    if (prev !== "pending") throw badRequest("Only pending registrations can be rejected");
+    if (!input.reason) throw badRequest("Give a reason for rejecting this registration");
+  }
   school.status = input.status;
   school.statusReason = input.reason;
   if (input.status === "active" && !school.approvedAt) {
@@ -81,7 +90,7 @@ export async function setSchoolStatus(auth: AuthContext, id: string, input: z.in
     school.approvedBy = new Types.ObjectId(auth.userId);
   }
   await school.save();
-  audit(auth, `school.${input.status === "active" ? (prev === "pending" ? "approve" : "activate") : input.status === "suspended" ? "suspend" : "deactivate"}`, {
+  audit(auth, `school.${input.status === "active" ? (prev === "pending" ? "approve" : "activate") : ACTION[input.status]}`, {
     schoolId: id,
     entityType: "School",
     entityId: id,
@@ -89,4 +98,59 @@ export async function setSchoolStatus(auth: AuthContext, id: string, input: z.in
     ip,
   });
   return school.toObject();
+}
+
+export const createAdminSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  email: z.string().trim().toLowerCase().email(),
+  phone: z.string().trim().optional(),
+});
+
+/** Readable temp password that always satisfies PASSWORD_RULE, e.g. "Kite-4827-mopa". */
+function tempPassword() {
+  const letters = "abcdefghjkmnpqrstuvwxyz";
+  const pick = (n: number) => Array.from(randomBytes(n), (b) => letters[b % letters.length]).join("");
+  const digits = String(randomBytes(2).readUInt16BE() % 9000 + 1000);
+  const first = pick(4);
+  return `${first[0].toUpperCase()}${first.slice(1)}-${digits}-${pick(4)}`;
+}
+
+/**
+ * Super admin creates a school admin for an approved school. Returns a one-time
+ * temporary password; the admin must change it at first sign-in.
+ */
+export async function createSchoolAdmin(auth: AuthContext, schoolId: string, input: z.infer<typeof createAdminSchema>, ip: string) {
+  const school = await School.findById(schoolId).select("name status").lean();
+  if (!school) throw notFound("School");
+  if (school.status !== "active") throw badRequest("Approve the school before adding its admin");
+  const phone = input.phone ? normalizeIndianMobile(input.phone) : undefined;
+  if (input.phone && !phone) throw badRequest("Enter a valid 10-digit mobile number");
+  const taken =
+    (await SchoolUser.exists({ email: input.email }).setOptions({ crossTenant: true })) || (await PlatformAdmin.exists({ email: input.email }));
+  if (taken) throw conflict("This email is already used by another account");
+
+  const password = tempPassword();
+  const user = await SchoolUser.create({
+    schoolId: school._id,
+    name: input.name,
+    email: input.email,
+    phone: phone ?? undefined,
+    passwordHash: await hashPassword(password),
+    role: "school_admin",
+    mustChangePassword: true,
+  });
+  audit(auth, "school.admin_create", { schoolId, entityType: "SchoolUser", entityId: user._id, metadata: { name: input.name, email: input.email }, ip });
+  return { _id: String(user._id), name: user.name, email: user.email, tempPassword: password };
+}
+
+/** Issues a new temporary password for an existing school admin. */
+export async function resetSchoolAdminPassword(auth: AuthContext, schoolId: string, userId: string, ip: string) {
+  const password = tempPassword();
+  const res = await SchoolUser.updateOne(
+    { _id: userId, schoolId: new Types.ObjectId(schoolId), role: "school_admin" },
+    { passwordHash: await hashPassword(password), mustChangePassword: true },
+  );
+  if (!res.matchedCount) throw notFound("School admin");
+  audit(auth, "school.admin_reset_password", { schoolId, entityType: "SchoolUser", entityId: userId, ip });
+  return { tempPassword: password };
 }

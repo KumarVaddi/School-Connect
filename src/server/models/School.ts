@@ -1,7 +1,7 @@
 import { Schema } from "mongoose";
 import { defineModel, ObjectId } from "./_define";
 
-export const SCHOOL_STATUSES = ["pending", "active", "suspended", "deactivated"] as const;
+export const SCHOOL_STATUSES = ["pending", "active", "rejected", "suspended", "deactivated"] as const;
 export type SchoolStatus = (typeof SCHOOL_STATUSES)[number];
 
 const SchoolSchema = new Schema(
@@ -12,6 +12,9 @@ const SchoolSchema = new Schema(
     email: { type: String, required: true, lowercase: true, trim: true },
     phone: { type: String, required: true, trim: true },
     contactPerson: { type: String, trim: true, maxlength: 120 },
+    /** Applicant's details, prefilled when the super admin creates the first school admin. */
+    contactEmail: { type: String, lowercase: true, trim: true },
+    contactPhone: { type: String, trim: true },
     address: {
       line1: { type: String, trim: true, maxlength: 200 },
       city: { type: String, trim: true, maxlength: 80 },

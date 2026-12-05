@@ -29,10 +29,12 @@ interface Preview {
 let uid = 1;
 const newLine = (subjectId = ""): Line => ({ uid: uid++, subjectId, workType: "homework", description: "", attachments: [] });
 
-export function DailyWorkForm({ lookups, initial }: { lookups: Lookups; initial?: DailyWork }) {
+/** `initial` edits that draft; with `duplicate`, it only prefills a new entry dated today. */
+export function DailyWorkForm({ lookups, initial, duplicate }: { lookups: Lookups; initial?: DailyWork; duplicate?: boolean }) {
   const router = useRouter();
   const toast = useToast();
-  const [date, setDate] = useState(initial?.date ?? lookups.today);
+  const editing = duplicate ? undefined : initial;
+  const [date, setDate] = useState(editing?.date ?? lookups.today);
   const [classId, setClassId] = useState(initial?.classId ?? (lookups.classes.length === 1 ? lookups.classes[0]._id : ""));
   const [sectionIds, setSectionIds] = useState<string[]>(initial?.sectionIds ?? []);
   const [lines, setLines] = useState<Line[]>(
@@ -95,11 +97,11 @@ export function DailyWorkForm({ lookups, initial }: { lookups: Lookups; initial?
     try {
       if (kind === "preview") {
         setPreview(await apiSend<Preview>("/api/daily-work/preview", "POST", payload()));
-      } else if (initial) {
-        await apiSend(`/api/daily-work/${initial._id}`, "PUT", payload());
-        if (kind === "publish") await apiSend(`/api/daily-work/${initial._id}/publish`, "POST");
+      } else if (editing) {
+        await apiSend(`/api/daily-work/${editing._id}`, "PUT", payload());
+        if (kind === "publish") await apiSend(`/api/daily-work/${editing._id}/publish`, "POST");
         toast.success(kind === "publish" ? "Published. Parents are being notified." : "Draft saved");
-        router.push(`/school/daily-work/${initial._id}`);
+        router.push(`/school/daily-work/${editing._id}`);
       } else {
         const res = await apiSend<{ assignment: { _id: string } }>("/api/daily-work", "POST", { ...payload(), publish: kind === "publish" });
         toast.success(kind === "publish" ? "Published. Parents are being notified." : "Draft saved");

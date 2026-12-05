@@ -6,7 +6,7 @@ import { escapeRegex, paged, type Pagination } from "../utils/common";
 import { maskPhone, normalizeIndianMobile } from "../utils/phone";
 import { audit } from "./audit.service";
 import { getCurrentYear } from "./school.service";
-import { getTeacherScope } from "./teacher.service";
+import { assertClassTeacherOf, getTeacherScope } from "./teacher.service";
 import type { SchoolAuthContext } from "../http/handler";
 
 const objectId = z.string().regex(/^[a-f0-9]{24}$/i, "Invalid id");
@@ -217,6 +217,7 @@ async function upsertPreference(
 export async function createStudent(auth: SchoolAuthContext, input: z.infer<typeof createStudentSchema>, opts: { silent?: boolean } = {}) {
   const year = await getCurrentYear(auth.schoolOid);
   await assertClassSection(auth.schoolOid, input.classId, input.sectionId);
+  await assertClassTeacherOf(auth, input.sectionId);
   const { guardians, ...data } = input;
   const student = await Student.create({ ...data, schoolId: auth.schoolOid, academicYearId: year._id });
   try {
@@ -243,7 +244,11 @@ export async function updateStudent(auth: SchoolAuthContext, id: string, input: 
   if (!student) throw notFound("Student");
   const classId = input.classId ?? String(student.classId);
   const sectionId = input.sectionId ?? String(student.sectionId);
-  if (input.classId || input.sectionId) await assertClassSection(auth.schoolOid, classId, sectionId);
+  await assertClassTeacherOf(auth, String(student.sectionId));
+  if (input.classId || input.sectionId) {
+    await assertClassSection(auth.schoolOid, classId, sectionId);
+    await assertClassTeacherOf(auth, sectionId);
+  }
   student.set(input);
   await student.save();
   audit(auth, "student.update", { entityType: "Student", entityId: id, metadata: { fields: Object.keys(input) } });

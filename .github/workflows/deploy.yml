@@ -1,0 +1,92 @@
+# Build the Next.js app and deploy it to Azure App Service (Linux, Node 22).
+#
+# One-time setup:
+#   1. Create the Web App in Azure (Runtime stack: Node 22 LTS, Linux).
+#   2. Azure Portal -> Web App -> Overview -> "Download publish profile".
+#      GitHub repo -> Settings -> Secrets and variables -> Actions ->
+#      New secret AZURE_WEBAPP_PUBLISH_PROFILE = (paste the whole file).
+#      (If download is disabled: Web App -> Configuration -> General settings ->
+#       turn ON "SCM Basic Auth Publishing Credentials", save, then download.)
+#   3. Set AZURE_WEBAPP_NAME below to your Web App's name.
+#   4. Web App -> Configuration -> General settings -> Startup Command:
+#        node server.js
+#   5. Web App -> Environment variables (App settings), at minimum:
+#        MONGODB_URI      mongodb+srv://...            (Atlas / Cosmos DB for MongoDB)
+#        JWT_SECRET       at least 32 random characters
+#        APP_URL          https://school-connect-abc7cue5akbmg6f5.southindia-01.azurewebsites.net
+#        STORAGE_DRIVER   local   (or azure + AZURE_STORAGE_CONNECTION_STRING)
+#        STORAGE_LOCAL_DIR /home/data/uploads
+#        NOTIFICATIONS_MODE mock
+#      Do NOT set SCM_DO_BUILD_DURING_DEPLOYMENT=true: the app is built here.
+
+name: Deploy to Azure App Service
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+env:
+  AZURE_WEBAPP_NAME: school-connect   # Azure Web App name
+  NODE_VERSION: "22.x"
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      # Dev-only in-memory MongoDB: skip downloading its ~100 MB binary in CI.
+      MONGOMS_DISABLE_POSTINSTALL: "1"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Build
+        run: npm run build
+
+      - name: Assemble standalone package
+        run: |
+          cp -r public .next/standalone/public
+          mkdir -p .next/standalone/.next
+          cp -r .next/static .next/standalone/.next/static
+          cd .next/standalone
+          zip -qr ../../release.zip . -x "*.map"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app
+          path: release.zip
+          retention-days: 3
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ steps.deploy.outputs.webapp-url }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: app
+
+      - name: Deploy to Azure Web App
+        id: deploy
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ env.AZURE_WEBAPP_NAME }}
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+          package: release.zip
