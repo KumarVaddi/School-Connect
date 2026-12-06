@@ -17,7 +17,8 @@
 #        STORAGE_DRIVER   local   (or azure + AZURE_STORAGE_CONNECTION_STRING)
 #        STORAGE_LOCAL_DIR /home/data/uploads
 #        NOTIFICATIONS_MODE mock
-#      Do NOT set SCM_DO_BUILD_DURING_DEPLOYMENT=true: the app is built here.
+#        SCM_DO_BUILD_DURING_DEPLOYMENT false   (the app is built here, not by Azure)
+#        ENABLE_ORYX_BUILD               false
 
 name: Deploy to Azure App Service
 
@@ -90,3 +91,8 @@ jobs:
           app-name: ${{ env.AZURE_WEBAPP_NAME }}
           publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
           package: release.zip
+          # Wipe wwwroot first so no stale files (old builds, Oryx's
+          # node_modules.tar.zst / oryx-manifest.toml) survive, then restart.
+          type: zip
+          clean: true
+          restart: true
