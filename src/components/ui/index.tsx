@@ -2,20 +2,26 @@
 
 import { forwardRef, useEffect } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Loader2, X, Inbox } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, Loader2, X, Inbox } from "lucide-react";
 import { cn } from "@/lib/format";
 
 /* ---------------- Button ---------------- */
 
 type Variant = "primary" | "secondary" | "ghost" | "danger" | "success";
 const variants: Record<Variant, string> = {
-  primary: "bg-brand-600 text-white hover:bg-brand-700 shadow-sm shadow-brand-600/20",
-  secondary: "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:border-slate-300",
-  ghost: "text-slate-600 hover:bg-slate-100",
-  danger: "bg-rose-600 text-white hover:bg-rose-700",
-  success: "bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm shadow-emerald-600/20",
+  primary:
+    "bg-gradient-to-b from-brand-500 to-brand-600 text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.18),0_1px_2px_rgb(67_56_202/0.35),0_4px_12px_-4px_rgb(79_70_229/0.55)] hover:to-brand-700",
+  secondary:
+    "bg-white text-slate-700 ring-1 ring-inset ring-slate-200 shadow-[0_1px_2px_rgb(15_23_42/0.05)] hover:bg-slate-50 hover:text-slate-900 hover:ring-slate-300",
+  ghost: "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
+  danger:
+    "bg-gradient-to-b from-rose-500 to-rose-600 text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.18),0_1px_2px_rgb(190_18_60/0.3),0_4px_12px_-4px_rgb(225_29_72/0.5)] hover:to-rose-700",
+  success:
+    "bg-gradient-to-b from-emerald-500 to-emerald-600 text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.18),0_1px_2px_rgb(4_120_87/0.3),0_4px_12px_-4px_rgb(5_150_105/0.5)] hover:to-emerald-700",
 };
-const sizes = { sm: "h-8 px-3 text-xs gap-1.5", md: "h-10 px-4 text-sm gap-2", lg: "h-12 px-5 text-base gap-2" };
+const sizes = { sm: "h-8 px-3 text-xs gap-1.5 rounded-lg", md: "h-10 px-4 text-sm gap-2 rounded-[10px]", lg: "h-12 px-5 text-base gap-2 rounded-xl" };
+const buttonBase =
+  "inline-flex items-center justify-center font-medium transition-all duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-55";
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant;
@@ -33,7 +39,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       ref={ref}
       disabled={disabled || loading}
       className={cn(
-        "inline-flex items-center justify-center rounded-lg font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60",
+        buttonBase,
         variants[variant],
         sizes[size],
         className,
@@ -62,7 +68,7 @@ export function LinkButton({
   className?: string;
 }) {
   return (
-    <Link href={href} className={cn("inline-flex items-center justify-center rounded-lg font-medium transition-colors", variants[variant], sizes[size], className)}>
+    <Link href={href} className={cn(buttonBase, variants[variant], sizes[size], className)}>
       {icon}
       {children}
     </Link>
@@ -72,7 +78,7 @@ export function LinkButton({
 /* ---------------- Form controls ---------------- */
 
 const control =
-  "w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/10 disabled:bg-slate-50 disabled:text-slate-500";
+  "w-full rounded-[10px] border border-slate-200 bg-white px-3 text-sm text-slate-900 shadow-[0_1px_2px_rgb(15_23_42/0.04)] placeholder:text-slate-400 transition hover:border-slate-300 focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/15 disabled:bg-slate-50 disabled:text-slate-500";
 
 export const Input = forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...p }, ref) {
   return <input ref={ref} className={cn(control, "h-10", className)} {...p} />;
@@ -84,7 +90,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttrib
 
 export const Select = forwardRef<HTMLSelectElement, React.SelectHTMLAttributes<HTMLSelectElement>>(function Select({ className, children, ...p }, ref) {
   return (
-    <select ref={ref} className={cn(control, "h-10 pr-8", className)} {...p}>
+    <select ref={ref} className={cn(control, "ui-select h-10 cursor-pointer pr-9", className)} {...p}>
       {children}
     </select>
   );
@@ -130,9 +136,9 @@ export function Toggle({ checked, onChange, disabled, label }: { checked: boolea
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={cn("relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors disabled:opacity-50", checked ? "bg-brand-600" : "bg-slate-300")}
+      className={cn("relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:opacity-50", checked ? "bg-gradient-to-r from-brand-500 to-violet-500 shadow-[inset_0_1px_2px_rgb(0_0_0/0.1)]" : "bg-slate-200 shadow-[inset_0_1px_2px_rgb(0_0_0/0.08)]")}
     >
-      <span className={cn("inline-block h-5 w-5 rounded-full bg-white shadow transition-transform", checked ? "translate-x-5" : "translate-x-0.5")} />
+      <span className={cn("inline-block h-5 w-5 rounded-full bg-white shadow-[0_1px_3px_rgb(0_0_0/0.2)] transition-transform duration-200", checked ? "translate-x-5" : "translate-x-0.5")} />
     </button>
   );
 }
@@ -141,7 +147,7 @@ export function Toggle({ checked, onChange, disabled, label }: { checked: boolea
 
 export function Card({ className, children, ...p }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cn("rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]", className)} {...p}>
+    <div className={cn("rounded-2xl bg-white shadow-[0_0_0_1px_rgb(15_23_42/0.06),0_1px_2px_rgb(15_23_42/0.04),0_4px_16px_-6px_rgb(15_23_42/0.06)]", className)} {...p}>
       {children}
     </div>
   );
@@ -151,7 +157,7 @@ export function CardHeader({ title, description, actions }: { title: React.React
   return (
     <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
       <div>
-        <h3 className="text-base font-semibold text-slate-900">{title}</h3>
+        <h3 className="text-[15px] font-semibold tracking-tight text-slate-900">{title}</h3>
         {description && <p className="mt-0.5 text-sm text-slate-500">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -161,41 +167,53 @@ export function CardHeader({ title, description, actions }: { title: React.React
 
 export function PageHeader({ title, description, actions, back }: { title: string; description?: React.ReactNode; actions?: React.ReactNode; back?: string }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div className="animate-fade-up mb-7 flex flex-wrap items-end justify-between gap-4">
       <div>
         {back && (
-          <Link href={back} className="mb-2 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-700">
+          <Link href={back} className="mb-3 inline-flex items-center gap-1 rounded-lg py-1 pr-2 text-sm font-medium text-slate-500 transition hover:text-slate-800">
             <ChevronLeft className="h-4 w-4" /> Back
           </Link>
         )}
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{title}</h1>
-        {description && <p className="mt-1 text-sm text-slate-500">{description}</p>}
+        <h1 className="text-[26px] font-semibold leading-tight tracking-tight text-slate-950 sm:text-[28px]">{title}</h1>
+        {description && <p className="mt-1.5 text-sm text-slate-500">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }
 
-export function StatCard({ label, value, icon, tone = "brand", hint, href }: { label: string; value: React.ReactNode; icon: React.ReactNode; tone?: "brand" | "green" | "red" | "amber" | "slate" | "sky"; hint?: string; href?: string }) {
-  const tones = {
-    brand: "bg-brand-50 text-brand-600",
-    green: "bg-emerald-50 text-emerald-600",
-    red: "bg-rose-50 text-rose-600",
-    amber: "bg-amber-50 text-amber-600",
-    slate: "bg-slate-100 text-slate-600",
-    sky: "bg-sky-50 text-sky-600",
-  };
+const statTones = {
+  brand: { tile: "from-brand-500 to-violet-500 shadow-brand-500/30", glow: "bg-brand-400/20" },
+  green: { tile: "from-emerald-500 to-teal-500 shadow-emerald-500/30", glow: "bg-emerald-400/20" },
+  red: { tile: "from-rose-500 to-pink-500 shadow-rose-500/30", glow: "bg-rose-400/20" },
+  amber: { tile: "from-amber-400 to-orange-500 shadow-amber-500/30", glow: "bg-amber-400/20" },
+  slate: { tile: "from-slate-600 to-slate-800 shadow-slate-500/30", glow: "bg-slate-400/20" },
+  sky: { tile: "from-sky-500 to-cyan-500 shadow-sky-500/30", glow: "bg-sky-400/20" },
+};
+
+export function StatCard({ label, value, icon, tone = "brand", hint, href }: { label: string; value: React.ReactNode; icon: React.ReactNode; tone?: keyof typeof statTones; hint?: string; href?: string }) {
+  const t = statTones[tone];
   const body = (
-    <Card className={cn("flex items-center gap-4 p-5", href && "transition hover:border-brand-200 hover:shadow-md")}>
-      <div className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-xl", tones[tone])}>{icon}</div>
-      <div className="min-w-0">
-        <p className="truncate text-sm text-slate-500">{label}</p>
-        <p className="text-2xl font-semibold tabular-nums tracking-tight text-slate-900">{value}</p>
-        {hint && <p className="truncate text-xs text-slate-400">{hint}</p>}
+    <Card className={cn("group relative h-full overflow-hidden p-5", href && "transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_0_0_1px_rgb(15_23_42/0.08),0_12px_32px_-12px_rgb(15_23_42/0.18)]")}>
+      <div className={cn("pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full opacity-60 blur-2xl transition-opacity", t.glow, href && "group-hover:opacity-100")} />
+      <div className="relative flex items-start justify-between gap-3">
+        <p className="truncate text-sm font-medium text-slate-500">{label}</p>
+        <div className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-lg [&_svg]:h-[18px] [&_svg]:w-[18px]", t.tile)}>{icon}</div>
+      </div>
+      <p className="relative mt-1 text-[32px] font-semibold leading-none tracking-tight text-slate-950 tabular-nums">{value}</p>
+      <div className="relative mt-3 flex min-h-[18px] items-center justify-between gap-2">
+        <p className="truncate text-xs text-slate-500">{hint}</p>
+        {href && <ArrowUpRight className="h-4 w-4 shrink-0 text-slate-300 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-slate-600" />}
       </div>
     </Card>
   );
-  return href ? <Link href={href}>{body}</Link> : body;
+  return href ? (
+    <Link href={href} className="block h-full rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
+      {body}
+    </Link>
+  ) : (
+    body
+  );
 }
 
 /* ---------------- Badges ---------------- */
@@ -254,16 +272,16 @@ export function StatusBadge({ status, label }: { status: string; label?: string 
 export function Table({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
     <div className={cn("overflow-x-auto", className)}>
-      <table className="w-full min-w-[640px] text-left text-sm">{children}</table>
+      <table className="w-full min-w-[640px] text-left text-sm [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-slate-50/80 [&_tbody_tr:last-child_td]:border-b-0">{children}</table>
     </div>
   );
 }
 export function Th({ children, className }: { children?: React.ReactNode; className?: string }) {
-  return <th className={cn("border-b border-slate-100 bg-slate-50/60 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500", className)}>{children}</th>;
+  return <th className={cn("border-b border-slate-200/70 bg-slate-50/80 px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500 first:pl-5 last:pr-5", className)}>{children}</th>;
 }
 export function Td({ children, className, ...p }: React.TdHTMLAttributes<HTMLTableCellElement>) {
   return (
-    <td className={cn("border-b border-slate-100 px-4 py-3 align-middle text-slate-700", className)} {...p}>
+    <td className={cn("border-b border-slate-100 px-4 py-3.5 align-middle text-slate-700 first:pl-5 last:pr-5", className)} {...p}>
       {children}
     </td>
   );
@@ -272,7 +290,7 @@ export function Td({ children, className, ...p }: React.TdHTMLAttributes<HTMLTab
 export function Pagination({ page, pages, total, onPage }: { page: number; pages: number; total: number; onPage: (p: number) => void }) {
   if (total === 0) return null;
   return (
-    <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm text-slate-500">
+    <div className="flex items-center justify-between gap-3 border-t border-slate-100 px-5 py-3 text-sm text-slate-500">
       <span>
         {total.toLocaleString("en-IN")} record{total === 1 ? "" : "s"}
       </span>
@@ -295,17 +313,23 @@ export function Spinner({ className }: { className?: string }) {
 
 export function LoadingBlock({ label = "Loading…" }: { label?: string }) {
   return (
-    <div className="flex items-center justify-center gap-2 py-16 text-sm text-slate-500">
-      <Spinner /> {label}
+    <div className="flex flex-col items-center justify-center gap-3 py-20 text-sm text-slate-500" role="status">
+      <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white shadow-[0_0_0_1px_rgb(15_23_42/0.06),0_4px_12px_-4px_rgb(15_23_42/0.1)]">
+        <Spinner className="h-5 w-5" />
+      </span>
+      {label}
     </div>
   );
 }
 
 export function EmptyState({ title, description, action, icon }: { title: string; description?: string; action?: React.ReactNode; icon?: React.ReactNode }) {
   return (
-    <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
-      <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">{icon ?? <Inbox className="h-6 w-6" />}</div>
-      <p className="font-medium text-slate-800">{title}</p>
+    <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
+      <div className="relative mb-4">
+        <div className="absolute inset-0 -z-10 scale-150 rounded-full bg-brand-100/60 blur-xl" />
+        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-b from-white to-slate-50 text-brand-500 shadow-[0_0_0_1px_rgb(15_23_42/0.06),0_6px_16px_-6px_rgb(15_23_42/0.15)]">{icon ?? <Inbox className="h-6 w-6" />}</div>
+      </div>
+      <p className="font-semibold text-slate-900">{title}</p>
       {description && <p className="mt-1 max-w-sm text-sm text-slate-500">{description}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
@@ -333,7 +357,7 @@ export function Alert({ tone = "brand", title, children, icon }: { tone?: "brand
     red: "border-rose-200 bg-rose-50 text-rose-900",
   }[tone];
   return (
-    <div className={cn("flex gap-3 rounded-xl border px-4 py-3 text-sm", t)}>
+    <div className={cn("flex gap-3 rounded-xl border px-4 py-3.5 text-sm shadow-[0_1px_2px_rgb(15_23_42/0.04)]", t)}>
       {icon && <div className="mt-0.5 shrink-0">{icon}</div>}
       <div>
         {title && <p className="font-medium">{title}</p>}
@@ -359,8 +383,8 @@ export function Modal({ open, onClose, title, description, children, footer, siz
   if (!open) return null;
   const w = { sm: "max-w-md", md: "max-w-lg", lg: "max-w-2xl", xl: "max-w-4xl" }[size];
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label={title} className={cn("animate-fade-in flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl", w)}>
+    <div className="animate-fade-in fixed inset-0 z-50 flex items-end justify-center bg-slate-950/40 p-0 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div role="dialog" aria-modal="true" aria-label={title} className={cn("animate-scale-in flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-white shadow-[0_0_0_1px_rgb(15_23_42/0.08),0_24px_64px_-12px_rgb(15_23_42/0.35)] sm:rounded-2xl", w)}>
         <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4">
           <div>
             <h2 className="text-base font-semibold text-slate-900">{title}</h2>
@@ -371,7 +395,7 @@ export function Modal({ open, onClose, title, description, children, footer, siz
           </button>
         </div>
         <div className="overflow-y-auto px-5 py-4">{children}</div>
-        {footer && <div className="flex justify-end gap-2 border-t border-slate-100 px-5 py-3">{footer}</div>}
+        {footer && <div className="flex justify-end gap-2 rounded-b-2xl border-t border-slate-100 bg-slate-50/70 px-5 py-3">{footer}</div>}
       </div>
     </div>
   );
@@ -404,14 +428,14 @@ export function ConfirmDialog({ open, title, message, confirmLabel = "Confirm", 
 
 export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: Array<{ id: T; label: string; count?: number }>; value: T; onChange: (v: T) => void }) {
   return (
-    <div className="flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1">
+    <div className="flex gap-1 overflow-x-auto rounded-xl bg-slate-100/80 p-1 ring-1 ring-inset ring-slate-200/60">
       {tabs.map((t) => (
         <button
           key={t.id}
           onClick={() => onChange(t.id)}
           className={cn(
             "whitespace-nowrap rounded-lg px-3.5 py-1.5 text-sm font-medium transition",
-            value === t.id ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700",
+            value === t.id ? "bg-white text-slate-900 shadow-[0_1px_3px_rgb(15_23_42/0.1),0_0_0_1px_rgb(15_23_42/0.04)]" : "text-slate-500 hover:text-slate-800",
           )}
         >
           {t.label}

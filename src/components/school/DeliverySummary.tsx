@@ -12,9 +12,9 @@ export function DeliverySummary({ s, compact }: { s?: Record<string, number>; co
   return (
     <div className={cn("min-w-[140px]", compact && "min-w-[120px]")}>
       <div className="flex h-1.5 gap-[2px] overflow-hidden rounded-full bg-slate-100">
-        {sent > 0 && <div style={{ width: pct(sent), background: "#0aac23" }} />}
-        {pending > 0 && <div style={{ width: pct(pending), background: "#fbb315" }} />}
-        {failed > 0 && <div style={{ width: pct(failed), background: "#dc3c3d" }} />}
+        {sent > 0 && <div style={{ width: pct(sent), background: "#10b981" }} />}
+        {pending > 0 && <div style={{ width: pct(pending), background: "#f59e0b" }} />}
+        {failed > 0 && <div style={{ width: pct(failed), background: "#f43f5e" }} />}
       </div>
       <p className="mt-1 text-xs text-slate-500">
         <span className="text-slate-700">{sent}</span> sent

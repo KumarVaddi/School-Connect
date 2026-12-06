@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, BookOpenCheck, CheckCircle2, ClipboardList, Clock, FilePen, GraduationCap, Layers, Plus, Send, Users, XCircle } from "lucide-react";
-import { Alert, Card, CardHeader, EmptyState, ErrorBanner, Input, LinkButton, LoadingBlock, PageHeader, StatCard } from "@/components/ui";
+import { Alert, Card, CardHeader, EmptyState, ErrorBanner, Input, LinkButton, LoadingBlock, StatCard } from "@/components/ui";
 import { ClassSectionFilters } from "@/components/school/ClassSectionFilters";
 import { DeliveryTrend } from "@/components/school/DeliveryTrend";
 import { SetupChecklist, type SetupStep } from "@/components/school/SetupChecklist";
@@ -62,16 +62,21 @@ export default function SchoolDashboard() {
   const attempted = d ? d.today.notificationsSent + d.today.notificationsFailed : 0;
   const deliveryRate = d && attempted ? Math.round((d.today.notificationsSent / attempted) * 100) : null;
 
+  const covered = d ? Math.max(d.totals.sections - d.missingSections.length, 0) : 0;
+  const coverPct = d && d.totals.sections ? Math.round((covered / d.totals.sections) * 100) : 0;
+
   return (
     <>
-      <PageHeader
-        title={`Hello, ${me?.name?.split(" ")[0] ?? ""}`}
-        description={d ? `${fmtWeekday(d.date)}, ${fmtDate(d.date)}` : " "}
-        actions={
-          <LinkButton href="/school/daily-work/new" icon={<Plus className="h-4 w-4" />}>
-            Add today&apos;s work
-          </LinkButton>
-        }
+      <WelcomeBanner
+        name={me?.name?.split(" ")[0] ?? ""}
+        dateLabel={d ? `${fmtWeekday(d.date)}, ${fmtDate(d.date)}` : ""}
+        schoolName={me?.school?.name ?? ""}
+        covered={covered}
+        sections={d?.totals.sections ?? 0}
+        pct={coverPct}
+        sent={d?.today.notificationsSent ?? 0}
+        rate={deliveryRate}
+        loaded={!!d}
       />
 
       {showChecklist && <SetupChecklist steps={setupSteps} onDismiss={() => setChecklistHidden(true)} />}
@@ -121,7 +126,7 @@ export default function SchoolDashboard() {
             <StatCard label="Teachers" value={d.totals.teachers} icon={<Users className="h-5 w-5" />} tone="amber" href={isAdmin ? "/school/teachers" : undefined} />
           </div>
 
-          <h2 className="mb-3 mt-8 text-sm font-semibold uppercase tracking-wide text-slate-500">{f.date ? fmtDate(d.date) : "Today"}</h2>
+          <h2 className="mb-3 mt-9 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] text-slate-500"><span className="h-1.5 w-1.5 rounded-full bg-gradient-to-r from-brand-500 to-violet-500" />{f.date ? fmtDate(d.date) : "Today"}</h2>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard label="Published work" value={d.today.publishedAssignments} icon={<BookOpenCheck className="h-5 w-5" />} href={`/school/daily-work${qs({ date: d.date })}`} hint={d.drafts ? `${d.drafts} draft(s) waiting` : undefined} />
             <StatCard label="Notifications sent" value={d.today.notificationsSent} icon={<CheckCircle2 className="h-5 w-5" />} tone="green" hint={`${d.today.notificationsDelivered} delivered${deliveryRate !== null ? ` · ${deliveryRate}% success` : ""}`} href={isAdmin ? notifQs("sent_any") : undefined} />
@@ -146,8 +151,8 @@ export default function SchoolDashboard() {
                 <ul className="divide-y divide-slate-100">
                   {d.recentWork.map((w) => (
                     <li key={w._id}>
-                      <Link href={`/school/daily-work/${w._id}`} className="flex items-start gap-3 px-5 py-3 hover:bg-slate-50">
-                        <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
+                      <Link href={`/school/daily-work/${w._id}`} className="flex items-start gap-3 px-5 py-3.5 transition hover:bg-slate-50/80">
+                        <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-50 to-violet-50 text-brand-600 ring-1 ring-inset ring-brand-100">
                           <FilePen className="h-4 w-4" />
                         </div>
                         <div className="min-w-0 flex-1">
@@ -167,6 +172,87 @@ export default function SchoolDashboard() {
         </>
       )}
     </>
+  );
+}
+
+function WelcomeBanner(p: { name: string; dateLabel: string; schoolName: string; covered: number; sections: number; pct: number; sent: number; rate: number | null; loaded: boolean }) {
+  // Only after data loads (client-side), so the pre-rendered HTML never disagrees with the browser clock.
+  const hour = p.loaded ? new Date().getHours() : -1;
+  const greet = hour < 0 ? "Welcome" : hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const R = 34;
+  const C = 2 * Math.PI * R;
+  return (
+    <div className="animate-fade-up relative mb-7 overflow-hidden rounded-3xl bg-[#0b0c18] p-6 text-white shadow-[0_20px_50px_-20px_rgb(49_46_129/0.6)] sm:p-8">
+      <div className="pointer-events-none absolute -left-16 -top-24 h-72 w-72 rounded-full bg-brand-600/50 blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-28 right-10 h-72 w-72 rounded-full bg-violet-600/40 blur-3xl" />
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_1px_1px,rgb(255_255_255/0.07)_1px,transparent_0)] [background-size:20px_20px] [mask-image:linear-gradient(to_right,transparent,black_60%)]" />
+      <div className="relative flex flex-wrap items-center justify-between gap-6">
+        <div className="min-w-0 max-w-xl">
+          <p className="text-sm font-medium text-brand-200">
+            {p.dateLabel || " "}
+            {p.schoolName && <span className="text-white/40"> · {p.schoolName}</span>}
+          </p>
+          <h1 className="mt-2 text-[28px] font-semibold leading-tight tracking-tight sm:text-[32px]">
+            {greet}, {p.name}
+          </h1>
+          <p className="mt-2 text-sm leading-relaxed text-slate-300">
+            {!p.loaded
+              ? " "
+              : p.sections === 0
+                ? "Set up your classes to start sending daily work to parents."
+                : p.covered === p.sections
+                  ? "Every section has today's work. Parents are up to date."
+                  : `${p.sections - p.covered} of ${p.sections} sections are still waiting for today's work.`}
+          </p>
+          <div className="mt-6 flex flex-wrap gap-2.5">
+            <Link
+              href="/school/daily-work/new"
+              className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-white px-4 text-sm font-semibold text-slate-900 shadow-lg shadow-black/20 transition hover:bg-brand-50 active:scale-[0.98]"
+            >
+              <Plus className="h-4 w-4" /> Add today&apos;s work
+            </Link>
+            <Link
+              href="/school/daily-work"
+              className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-white/10 px-4 text-sm font-medium text-white ring-1 ring-inset ring-white/15 backdrop-blur transition hover:bg-white/15"
+            >
+              <BookOpenCheck className="h-4 w-4" /> View daily work
+            </Link>
+          </div>
+        </div>
+        {p.loaded && p.sections > 0 && (
+          <div className="flex items-center gap-6 rounded-2xl bg-white/[0.06] p-4 pr-6 ring-1 ring-inset ring-white/10 backdrop-blur">
+            <div className="relative h-20 w-20">
+              <svg viewBox="0 0 80 80" className="h-20 w-20 -rotate-90">
+                <defs>
+                  <linearGradient id="cover-ring" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" stopColor="#a5b4fc" />
+                    <stop offset="1" stopColor="#c084fc" />
+                  </linearGradient>
+                </defs>
+                <circle cx="40" cy="40" r={R} fill="none" stroke="rgb(255 255 255 / 0.1)" strokeWidth="8" />
+                <circle cx="40" cy="40" r={R} fill="none" stroke="url(#cover-ring)" strokeWidth="8" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - p.pct / 100)} className="transition-[stroke-dashoffset] duration-700" />
+              </svg>
+              <span className="absolute inset-0 flex items-center justify-center text-lg font-semibold tabular-nums">{p.pct}%</span>
+            </div>
+            <div className="space-y-2 text-sm">
+              <div>
+                <p className="text-xs text-slate-400">Sections covered</p>
+                <p className="font-semibold tabular-nums">
+                  {p.covered} <span className="font-normal text-slate-400">/ {p.sections}</span>
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-slate-400">Parents notified today</p>
+                <p className="font-semibold tabular-nums">
+                  {p.sent.toLocaleString("en-IN")}
+                  {p.rate !== null && <span className="ml-1.5 text-xs font-medium text-emerald-300">{p.rate}% success</span>}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -198,7 +284,7 @@ function MissingWork({ d, isAdmin }: { d: Dashboard; isAdmin: boolean }) {
         <ul className="grid sm:grid-cols-2 xl:grid-cols-3">
           {missing.slice(0, 12).map((m) => (
             <li key={m.sectionId} className="flex items-center gap-3 border-b border-slate-100 px-5 py-3 last:border-b-0">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/20">{m.sectionName}</span>
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-50 to-orange-50 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-500/20">{m.sectionName}</span>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-slate-800">
                   {m.className} · Section {m.sectionName}

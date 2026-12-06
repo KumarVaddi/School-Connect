@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CheckCheck, CheckCircle2 } from "lucide-react";
+import { CheckCheck, CheckCircle2, ShieldCheck } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
 
 const points = ["Publish homework for every subject in one form", "SMS & WhatsApp to every consenting parent", "Live delivery tracking with automatic retries"];
@@ -41,17 +41,25 @@ export function AuthLayout({ title, subtitle, children, wide }: { title: string;
           </ul>
         </div>
       </div>
-      <div className="flex flex-1 flex-col">
-        <div className="flex h-16 items-center px-4 sm:px-8 lg:hidden">
+      <div className="relative flex flex-1 flex-col overflow-hidden bg-[#f7f8fc]">
+        <div className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full bg-brand-200/40 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-40 -left-20 h-96 w-96 rounded-full bg-violet-200/30 blur-3xl" />
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_1px_1px,rgb(99_102_241/0.08)_1px,transparent_0)] [background-size:22px_22px] [mask-image:radial-gradient(ellipse_at_center,black,transparent_75%)]" />
+        <div className="relative flex h-16 items-center px-4 sm:px-8 lg:hidden">
           <Link href="/" aria-label="SchoolConnect home">
             <Logo markClassName="h-8 w-8" />
           </Link>
         </div>
-        <div className="flex flex-1 items-center justify-center px-4 py-10 sm:px-8">
-          <div className={wide ? "w-full max-w-2xl" : "w-full max-w-sm"}>
-            <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{title}</h1>
-            {subtitle && <p className="mt-1.5 text-sm text-slate-500">{subtitle}</p>}
-            <div className="mt-8">{children}</div>
+        <div className="relative flex flex-1 items-center justify-center px-4 py-10 sm:px-8">
+          <div className={wide ? "w-full max-w-2xl" : "w-full max-w-[26rem]"}>
+            <div className="animate-fade-up rounded-3xl bg-white/90 p-7 shadow-[0_0_0_1px_rgb(15_23_42/0.06),0_24px_60px_-24px_rgb(49_46_129/0.25)] backdrop-blur sm:p-9">
+              <h1 className="text-[26px] font-semibold tracking-tight text-slate-950">{title}</h1>
+              {subtitle && <p className="mt-1.5 text-sm text-slate-500">{subtitle}</p>}
+              <div className="mt-7">{children}</div>
+            </div>
+            <p className="mt-6 flex items-center justify-center gap-2 text-xs text-slate-400">
+              <ShieldCheck className="h-3.5 w-3.5" /> Encrypted sign-in · Each school&apos;s data kept separate
+            </p>
           </div>
         </div>
       </div>

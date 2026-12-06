@@ -20,8 +20,9 @@ export function SetupChecklist({ steps, onDismiss }: { steps: SetupStep[]; onDis
 
   return (
     <Card className="mb-6 overflow-hidden">
-      <div className="relative flex flex-wrap items-center gap-4 bg-gradient-to-r from-brand-600 to-violet-600 px-5 py-4 text-white">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15">
+      <div className="relative flex flex-wrap items-center gap-4 overflow-hidden bg-gradient-to-r from-brand-600 via-indigo-600 to-violet-600 px-5 py-4 text-white">
+        <div className="pointer-events-none absolute -right-10 -top-16 h-40 w-40 rounded-full bg-white/15 blur-2xl" />
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 ring-1 ring-inset ring-white/20">
           <Rocket className="h-5 w-5" />
         </div>
         <div className="min-w-[180px] flex-1">

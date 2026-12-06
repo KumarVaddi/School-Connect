@@ -8,9 +8,9 @@ type Day = { date: string; sent: number; failed: number; pending: number };
 
 /** Status palette (reserved for state; always paired with icon + label). */
 const SERIES = [
-  { key: "sent", label: "Delivered / sent", color: "#0aac23", Icon: CheckCircle2 },
-  { key: "pending", label: "Pending", color: "#fbb315", Icon: Clock },
-  { key: "failed", label: "Failed", color: "#dc3c3d", Icon: XCircle },
+  { key: "sent", label: "Delivered / sent", color: "#10b981", Icon: CheckCircle2 },
+  { key: "pending", label: "Pending", color: "#f59e0b", Icon: Clock },
+  { key: "failed", label: "Failed", color: "#f43f5e", Icon: XCircle },
 ] as const;
 
 const H = 160; // plot height in px
@@ -49,9 +49,9 @@ export function DeliveryTrend({ days }: { days: Day[] }) {
         </div>
         <div className="relative flex-1">
           {ticks.slice(1).map((t) => (
-            <div key={t} className="absolute inset-x-0 border-t border-[#e7e7e7]" style={{ top: H - (t / max) * H }} />
+            <div key={t} className="absolute inset-x-0 border-t border-dashed border-slate-200" style={{ top: H - (t / max) * H }} />
           ))}
-          <div className="relative flex items-end gap-2 border-b border-[#c2c2c2]" style={{ height: H }}>
+          <div className="relative flex items-end gap-2 border-b border-slate-200" style={{ height: H }}>
             {days.map((d, i) => {
               const total = d.sent + d.pending + d.failed;
               return (
@@ -62,15 +62,15 @@ export function DeliveryTrend({ days }: { days: Day[] }) {
                   onMouseLeave={() => setHover(null)}
                 >
                   {hover === i && <div className="absolute inset-0 rounded-md bg-slate-100/70" />}
-                  <div className="relative flex w-full max-w-9 flex-col-reverse gap-[2px]">
+                  <div className="relative flex w-full max-w-10 flex-col-reverse gap-[2px] transition-transform duration-200 group-hover:scale-y-100">
                     {SERIES.map((s) => {
                       const v = d[s.key];
                       if (!v) return null;
-                      return <div key={s.key} style={{ height: Math.max(2, (v / max) * H - 2), background: s.color }} className="w-full first:rounded-b-none last:rounded-t" />;
+                      return <div key={s.key} style={{ height: Math.max(2, (v / max) * H - 2), background: s.color }} className="w-full rounded-[3px] last:rounded-t-md" />;
                     })}
                   </div>
                   {hover === i && (
-                    <div className="absolute bottom-full left-1/2 z-10 mb-2 w-44 -translate-x-1/2 rounded-lg border border-slate-200 bg-white p-2.5 text-xs shadow-lg">
+                    <div className="animate-scale-in absolute bottom-full left-1/2 z-10 mb-2 w-44 -translate-x-1/2 rounded-xl bg-white p-3 text-xs shadow-[0_0_0_1px_rgb(15_23_42/0.08),0_12px_28px_-8px_rgb(15_23_42/0.25)]">
                       <p className="mb-1.5 font-medium text-slate-800">{fmtDate(d.date)}</p>
                       {SERIES.map((s) => (
                         <p key={s.key} className="flex items-center justify-between gap-2 text-slate-600">
