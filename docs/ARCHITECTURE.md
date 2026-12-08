@@ -104,10 +104,11 @@ All responses are `{ data }` or `{ error: { code, message, details? } }`. Lists 
 
 | Method & path | Role | Purpose |
 |---|---|---|
+| `GET /api/health` | public | Health probe: 200 when MongoDB responds, otherwise 503 |
 | `POST /api/auth/login` | public | `{ email, password }` → sets session cookie |
 | `POST /api/auth/logout` | any | Clear session |
 | `GET /api/auth/me` | any | Current user + school |
-| `POST /api/auth/password` | any | Change password |
+| `POST /api/auth/password` | any | Change password; signs out all other sessions |
 | `POST /api/auth/register-school` | public | Self-service school registration (pending) |
 | `GET /api/platform/stats` | super | Platform totals |
 | `GET /api/platform/schools?q&status` | super | List schools |
@@ -152,6 +153,8 @@ All responses are `{ data }` or `{ error: { code, message, details? } }`. Lists 
 
 - bcrypt (12 rounds) passwords; timing-equalised login; per-IP and per-account login rate limits.
 - JWT HS256 in an `httpOnly`, `SameSite=Lax` (and `Secure` in production) cookie; `JWT_SECRET` ≥ 32 characters is enforced in production.
+- Tokens carry the account's `sessionVersion`; changing or resetting a password bumps it, which ends existing sessions.
+- Client IPs are read from the right of `X-Forwarded-For`. Set `TRUSTED_PROXY_HOPS` to the number of proxies in front of the app (default 1, Azure App Service alone; 2 with Front Door or another proxy ahead of it).
 - Mutating requests with a foreign `Origin` are rejected (CSRF).
 - Zod validation on every input; regex search input is escaped; ObjectIds are validated.
 - Uploads: extension allow-list plus magic-byte check, size limit, random file names, private storage, `nosniff`.
@@ -186,6 +189,8 @@ Messages include signed links (`/f/<token>`, valid `ATTACHMENT_LINK_DAYS`) to ea
 ## 8. Scaling & production checklist
 
 - [ ] `MONGODB_URI` (Atlas, replica set), strong `JWT_SECRET`, `APP_URL`, HTTPS.
+- [ ] Azure Health check enabled with path `/api/health`.
+- [ ] Startup only creates missing indexes. `npm run seed` runs `syncIndexes()`, which also drops indexes not defined in the schemas.
 - [ ] `STORAGE_DRIVER=azure` + connection string (local disk is not shared between instances).
 - [ ] Create the super admin with `npm run seed` using `PLATFORM_ADMIN_EMAIL/PASSWORD`. Don't load demo data in production.
 - [ ] Rate limiter backed by Redis when running more than one instance.
